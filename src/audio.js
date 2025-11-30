@@ -18,21 +18,26 @@ export class AudioSystem {
         };
         
         // C Major scale relative to C4 (semitones)
-        // C, D, E, F, G, A, B
+        // C, D, E, F, G, A, B across 2 octaves
         this.scale = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
     }
 
     async loadAssets() {
         const loadBuffer = async (url) => {
             const response = await fetch(url);
+            if (!response.ok) throw new Error(`Failed to load ${url}`);
             const arrayBuffer = await response.arrayBuffer();
             return await this.ctx.decodeAudioData(arrayBuffer);
         };
 
-        this.assets.bgm = await loadBuffer('adventure_beat.mp3');
-        this.assets.hit = await loadBuffer('sfx_sword_hit.mp3');
-        this.assets.miss = await loadBuffer('sfx_miss.mp3');
-        this.assets.note = await loadBuffer('sfx_synth_c4.mp3');
+        try {
+            this.assets.bgm = await loadBuffer('adventure_beat.mp3');
+            this.assets.hit = await loadBuffer('sfx_sword_hit.mp3');
+            this.assets.miss = await loadBuffer('sfx_miss.mp3');
+            this.assets.note = await loadBuffer('sfx_synth_c4.mp3');
+        } catch (e) {
+            console.error("Error loading audio assets:", e);
+        }
     }
 
     start() {
@@ -45,11 +50,11 @@ export class AudioSystem {
         this.nextNoteTime = this.ctx.currentTime + 0.1;
         this.timerID = setInterval(() => this.scheduler(), this.lookahead);
 
-        // Start BG Music Loop immediately
         this.playBGM();
     }
 
     playBGM() {
+        if (!this.assets.bgm) return;
         const source = this.ctx.createBufferSource();
         source.buffer = this.assets.bgm;
         source.loop = true;
@@ -72,7 +77,7 @@ export class AudioSystem {
         const scaleIndex = index % this.scale.length;
         const semitones = this.scale[scaleIndex];
         
-        // Pitch shift formula: rate = 2 ^ (semitones / 12)
+        // Pitch shift: rate = 2 ^ (semitones / 12)
         const rate = Math.pow(2, semitones / 12);
 
         const source = this.ctx.createBufferSource();
@@ -81,7 +86,7 @@ export class AudioSystem {
         
         // Simple envelope to prevent clicking
         const gainNode = this.ctx.createGain();
-        gainNode.gain.setValueAtTime(0.5, this.ctx.currentTime);
+        gainNode.gain.setValueAtTime(0.4, this.ctx.currentTime);
         gainNode.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.5);
 
         source.connect(gainNode);

@@ -3,10 +3,8 @@ import nipplejs from "nipplejs";
 export class InputSystem {
     constructor(container) {
         this.direction = { x: 0, y: 0 };
-        this.actionPressed = false;
-        this.lastInputTime = 0;
-        this.inputBuffer = null; // Stores {type: 'move'|'attack', dir: {x,y}}
-
+        this.inputBuffer = null;
+        
         this.setupKeyboard();
         this.setupTouch(container);
     }
