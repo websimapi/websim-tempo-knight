@@ -1,5 +1,3 @@
-import { AudioSystem } from './audio.js';
-
 export class AudioSystem {
     constructor() {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
