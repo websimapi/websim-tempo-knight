@@ -19,11 +19,13 @@ body, html {
     display: flex;
     justify-content: center;
     align-items: center;
+    background-color: #000; /* Distinct from body for debug */
 }
 
 canvas {
     image-rendering: pixelated; /* Essential for retro look */
     box-shadow: 0 0 20px rgba(0,0,0,0.5);
+    background-color: #1a1a24;
 }
 
 #ui-overlay {

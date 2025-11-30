@@ -22,6 +22,8 @@ class Game {
         this.beatPulse = false;
 
         this.setupLevel();
+        // Ensure initial resize happens immediately to set scale
+        this.renderer.resize();
         this.setupUI();
 
         // Game Loop

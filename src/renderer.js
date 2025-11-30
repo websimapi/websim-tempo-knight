@@ -38,11 +38,15 @@ export class Renderer {
 
     drawLevel(level, beatPulse) {
         const ts = this.tileSize * this.scale;
-        const offsetX = (this.canvas.width - level.width * ts) / 2;
-        const offsetY = (this.canvas.height - level.height * ts) / 2;
+        const offsetX = Math.floor((this.canvas.width - level.width * ts) / 2);
+        const offsetY = Math.floor((this.canvas.height - level.height * ts) / 2);
 
         this.ctx.save();
         this.ctx.translate(offsetX, offsetY);
+
+        // Draw Map Background
+        this.ctx.fillStyle = '#11111a';
+        this.ctx.fillRect(0, 0, level.width * ts, level.height * ts);
 
         // Draw Floor
         for (let y = 0; y < level.height; y++) {
@@ -50,22 +54,32 @@ export class Renderer {
                 const tile = level.map[y][x];
                 
                 // Beat Grid Visuals
-                // Checkerboard effect enhanced by beat
                 const isEven = (x + y) % 2 === 0;
-                let sx = isEven ? 0 : 32; 
-                
-                // On beat, brighten the grid slightly
-                if (beatPulse && isEven) {
-                     this.ctx.globalAlpha = 0.8;
+
+                if (!this.sprites.tiles.complete || this.sprites.tiles.naturalWidth === 0) {
+                    // Fallback if tileset hasn't loaded
+                    this.ctx.fillStyle = isEven ? '#222233' : '#2a2a3a';
+                    if (tile === 1) this.ctx.fillStyle = '#555566'; // Wall
+                    this.ctx.fillRect(x * ts, y * ts, ts, ts);
+                    this.ctx.strokeStyle = '#333';
+                    this.ctx.lineWidth = 2;
+                    this.ctx.strokeRect(x * ts, y * ts, ts, ts);
                 } else {
-                     this.ctx.globalAlpha = 1.0;
-                }
-
-                this.ctx.drawImage(this.sprites.tiles, sx, 0, 32, 32, x * ts, y * ts, ts, ts);
-                this.ctx.globalAlpha = 1.0;
-
-                if (tile === 1) { // Wall
-                    this.ctx.drawImage(this.sprites.tiles, 64, 0, 32, 32, x * ts, y * ts, ts, ts);
+                    let sx = isEven ? 0 : 32; 
+                    
+                    // On beat, brighten the grid slightly
+                    if (beatPulse && isEven) {
+                         this.ctx.globalAlpha = 0.8;
+                    } else {
+                         this.ctx.globalAlpha = 1.0;
+                    }
+    
+                    this.ctx.drawImage(this.sprites.tiles, sx, 0, 32, 32, x * ts, y * ts, ts, ts);
+                    this.ctx.globalAlpha = 1.0;
+    
+                    if (tile === 1) { // Wall
+                        this.ctx.drawImage(this.sprites.tiles, 64, 0, 32, 32, x * ts, y * ts, ts, ts);
+                    }
                 }
             }
         }
@@ -83,9 +97,8 @@ export class Renderer {
              const hue = (Date.now() / 10) % 360;
              this.ctx.globalCompositeOperation = 'overlay';
              this.ctx.fillStyle = `hsla(${hue}, 100%, 50%, 0.1)`;
-             this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height); // Note: this draws relative to translate, might need adjustment if map is small. 
-             // Better: draw strictly over the map area
-             // skipping for performance/simplicity, focusing on entity glow
+             // Draw over the entire visible canvas, correcting for translation
+             this.ctx.fillRect(-offset.offsetX, -offset.offsetY, this.canvas.width, this.canvas.height);
              this.ctx.globalCompositeOperation = 'source-over';
         }
 
@@ -114,27 +127,42 @@ export class Renderer {
                 sx = 32;
             }
 
-            // Draw with pulse center
-            const drawSize = tileSize * pulse;
-            const offsetCenter = (drawSize - tileSize) / 2;
-
-            // Fever Mode Aura for Player
-            if (ent.type === 'player' && combo >= 16) {
-                this.ctx.save();
-                this.ctx.shadowColor = '#00ffff';
-                this.ctx.shadowBlur = 20;
-                this.ctx.drawImage(
-                    img, 
-                    sx, sy, 32, 32, 
-                    x - offsetCenter, y - offsetCenter, drawSize, drawSize
-                );
-                this.ctx.restore();
+            // Fallback for entities if sprites not loaded
+            if (!img.complete || img.naturalWidth === 0) {
+                const drawSize = tileSize * pulse;
+                const offsetCenter = (drawSize - tileSize) / 2;
+                this.ctx.fillStyle = ent.type === 'player' ? '#00ffff' : '#ff0055';
+                
+                // Draw a simple shape
+                this.ctx.fillRect(x - offsetCenter, y - offsetCenter, drawSize, drawSize);
+                
+                // Add a border to distinguish orientation/type
+                this.ctx.strokeStyle = '#fff';
+                this.ctx.lineWidth = 2;
+                this.ctx.strokeRect(x - offsetCenter, y - offsetCenter, drawSize, drawSize);
             } else {
-                this.ctx.drawImage(
-                    img, 
-                    sx, sy, 32, 32, 
-                    x - offsetCenter, y - offsetCenter, drawSize, drawSize
-                );
+                // Draw with pulse center
+                const drawSize = tileSize * pulse;
+                const offsetCenter = (drawSize - tileSize) / 2;
+    
+                // Fever Mode Aura for Player
+                if (ent.type === 'player' && combo >= 16) {
+                    this.ctx.save();
+                    this.ctx.shadowColor = '#00ffff';
+                    this.ctx.shadowBlur = 20;
+                    this.ctx.drawImage(
+                        img, 
+                        sx, sy, 32, 32, 
+                        x - offsetCenter, y - offsetCenter, drawSize, drawSize
+                    );
+                    this.ctx.restore();
+                } else {
+                    this.ctx.drawImage(
+                        img, 
+                        sx, sy, 32, 32, 
+                        x - offsetCenter, y - offsetCenter, drawSize, drawSize
+                    );
+                }
             }
 
             // FX
