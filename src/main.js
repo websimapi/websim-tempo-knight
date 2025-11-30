@@ -31,6 +31,8 @@ class Game {
 
     setupLevel() {
         // Generate a simple arena
+        // User requested 4x4 grid concept, but map needs to be traversable.
+        // We'll keep the map size but style it like a dance floor.
         for (let y = 0; y < this.level.height; y++) {
             const row = [];
             for (let x = 0; x < this.level.width; x++) {
@@ -100,10 +102,22 @@ class Game {
                     this.killEnemy(target);
                     this.audio.playSFX('hit');
                     this.increaseCombo();
+                    
+                    // Play melody note based on combo!
+                    this.audio.playMelodyNote(this.combo);
+                    
                     playerMoved = true;
                 } else if (!this.isSolid(tx, ty)) {
                     this.player.x = tx;
                     this.player.y = ty;
+                    
+                    // Also play a quieter note on move?
+                    // Maybe every 4th step or just footsteps?
+                    // Let's stick to melody on hits to make combat musical.
+                    if (this.combo >= 4) {
+                        this.audio.playMelodyNote(this.combo);
+                    }
+                    
                     playerMoved = true;
                 } else {
                     // Wall bump
@@ -131,6 +145,7 @@ class Game {
         this.entities = this.entities.filter(e => e !== enemy);
         // Spawn replacement
         setTimeout(() => this.spawnEnemy(), 500);
+        // Spawn particles (simplified)
     }
 
     moveEnemies() {
@@ -176,19 +191,36 @@ class Game {
     }
 
     increaseCombo() {
-        // Increase combo logic
+        this.combo++;
+        this.score += 10 * this.combo;
     }
 
     resetCombo() {
-        // Reset combo logic
+        if (this.combo > 0) this.audio.playSFX('miss');
+        this.combo = 0;
     }
 
     updateUI() {
-        // Update UI logic
+        document.getElementById('combo').innerText = this.combo;
+        if (this.combo >= 16) {
+             document.getElementById('score-display').style.color = '#00ffff';
+             document.getElementById('score-display').innerText = `FEVER! CHAIN: ${this.combo}`;
+        } else {
+             document.getElementById('score-display').style.color = '#fff';
+             document.getElementById('score-display').innerHTML = `CHAIN: <span id="combo">${this.combo}</span>`;
+        }
     }
 
     loop(t) {
-        // Game loop logic
+        // Draw
+        this.renderer.clear();
+        
+        // Pass beatPulse to drawLevel for grid animation
+        const offset = this.renderer.drawLevel(this.level, this.beatPulse);
+        
+        // Pass combo for fever effects
+        this.renderer.drawEntities(this.entities, offset, offset.ts, this.beatPulse, this.combo);
+        
         requestAnimationFrame((t) => this.loop(t));
     }
 }

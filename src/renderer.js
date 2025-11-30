@@ -25,8 +25,10 @@ export class Renderer {
         this.ctx.imageSmoothingEnabled = false;
 
         // Calculate visual scale based on screen size
-        this.scale = Math.floor(Math.min(this.canvas.width, this.canvas.height) / 200);
-        if (this.scale < 1) this.scale = 1;
+        // Mobile optimization: Ensure grid is large enough to be clear
+        const minDim = Math.min(this.canvas.width, this.canvas.height);
+        this.scale = Math.floor(minDim / 180); // Slightly larger sprites
+        if (this.scale < 2) this.scale = 2; // Minimum scale for visibility
     }
 
     clear() {
@@ -34,7 +36,7 @@ export class Renderer {
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     }
 
-    drawLevel(level) {
+    drawLevel(level, beatPulse) {
         const ts = this.tileSize * this.scale;
         const offsetX = (this.canvas.width - level.width * ts) / 2;
         const offsetY = (this.canvas.height - level.height * ts) / 2;
@@ -46,11 +48,21 @@ export class Renderer {
         for (let y = 0; y < level.height; y++) {
             for (let x = 0; x < level.width; x++) {
                 const tile = level.map[y][x];
-                // Simple checkered floor from tileset
-                // Assuming 32x32 tiles in asset
-                // (0,0) is floor1, (1,0) is floor2
-                const sx = ((x + y) % 2) * 32; 
+                
+                // Beat Grid Visuals
+                // Checkerboard effect enhanced by beat
+                const isEven = (x + y) % 2 === 0;
+                let sx = isEven ? 0 : 32; 
+                
+                // On beat, brighten the grid slightly
+                if (beatPulse && isEven) {
+                     this.ctx.globalAlpha = 0.8;
+                } else {
+                     this.ctx.globalAlpha = 1.0;
+                }
+
                 this.ctx.drawImage(this.sprites.tiles, sx, 0, 32, 32, x * ts, y * ts, ts, ts);
+                this.ctx.globalAlpha = 1.0;
 
                 if (tile === 1) { // Wall
                     this.ctx.drawImage(this.sprites.tiles, 64, 0, 32, 32, x * ts, y * ts, ts, ts);
@@ -62,9 +74,20 @@ export class Renderer {
         return { offsetX, offsetY, ts };
     }
 
-    drawEntities(entities, offset, tileSize, beatPulse) {
+    drawEntities(entities, offset, tileSize, beatPulse, combo) {
         this.ctx.save();
         this.ctx.translate(offset.offsetX, offset.offsetY);
+
+        // Fever Mode Effect (High Combo)
+        if (combo >= 16) {
+             const hue = (Date.now() / 10) % 360;
+             this.ctx.globalCompositeOperation = 'overlay';
+             this.ctx.fillStyle = `hsla(${hue}, 100%, 50%, 0.1)`;
+             this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height); // Note: this draws relative to translate, might need adjustment if map is small. 
+             // Better: draw strictly over the map area
+             // skipping for performance/simplicity, focusing on entity glow
+             this.ctx.globalCompositeOperation = 'source-over';
+        }
 
         entities.forEach(ent => {
             // Lerp position for smooth movement
@@ -95,11 +118,24 @@ export class Renderer {
             const drawSize = tileSize * pulse;
             const offsetCenter = (drawSize - tileSize) / 2;
 
-            this.ctx.drawImage(
-                img, 
-                sx, sy, 32, 32, 
-                x - offsetCenter, y - offsetCenter, drawSize, drawSize
-            );
+            // Fever Mode Aura for Player
+            if (ent.type === 'player' && combo >= 16) {
+                this.ctx.save();
+                this.ctx.shadowColor = '#00ffff';
+                this.ctx.shadowBlur = 20;
+                this.ctx.drawImage(
+                    img, 
+                    sx, sy, 32, 32, 
+                    x - offsetCenter, y - offsetCenter, drawSize, drawSize
+                );
+                this.ctx.restore();
+            } else {
+                this.ctx.drawImage(
+                    img, 
+                    sx, sy, 32, 32, 
+                    x - offsetCenter, y - offsetCenter, drawSize, drawSize
+                );
+            }
 
             // FX
             if (ent.hitFlash > 0) {

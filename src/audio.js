@@ -1,3 +1,5 @@
+import { AudioSystem } from './audio.js';
+
 export class AudioSystem {
     constructor() {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -13,8 +15,13 @@ export class AudioSystem {
         this.assets = {
             bgm: null,
             hit: null,
-            miss: null
+            miss: null,
+            note: null
         };
+        
+        // C Major scale relative to C4 (semitones)
+        // C, D, E, F, G, A, B
+        this.scale = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
     }
 
     async loadAssets() {
@@ -27,6 +34,7 @@ export class AudioSystem {
         this.assets.bgm = await loadBuffer('adventure_beat.mp3');
         this.assets.hit = await loadBuffer('sfx_sword_hit.mp3');
         this.assets.miss = await loadBuffer('sfx_miss.mp3');
+        this.assets.note = await loadBuffer('sfx_synth_c4.mp3');
     }
 
     start() {
@@ -56,6 +64,31 @@ export class AudioSystem {
         const source = this.ctx.createBufferSource();
         source.buffer = this.assets[name];
         source.connect(this.ctx.destination);
+        source.start();
+    }
+
+    // Play a note from the scale based on an index (e.g., combo count)
+    playMelodyNote(index) {
+        if (!this.assets.note) return;
+        
+        const scaleIndex = index % this.scale.length;
+        const semitones = this.scale[scaleIndex];
+        
+        // Pitch shift formula: rate = 2 ^ (semitones / 12)
+        const rate = Math.pow(2, semitones / 12);
+
+        const source = this.ctx.createBufferSource();
+        source.buffer = this.assets.note;
+        source.playbackRate.value = rate;
+        
+        // Simple envelope to prevent clicking
+        const gainNode = this.ctx.createGain();
+        gainNode.gain.setValueAtTime(0.5, this.ctx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.5);
+
+        source.connect(gainNode);
+        gainNode.connect(this.ctx.destination);
+        
         source.start();
     }
 
